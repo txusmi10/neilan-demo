@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Estructuras Neilan · Control de obras (demo)</title>
+<meta name="claude:search" content="Aplicación móvil de control de costes de obra para una empresa de estructuras. Imputa materiales, equipos, personal y vehículos a cada obra, controla albaranes y facturas de proveedores, certificaciones y margen real, con datos compartidos entre varios usuarios.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#e8ebed;--sf:#fff;--tx:#1d2730;--mu:#5b6873;--ln:#cdd4d9;--ac:#f2b705;--ac2:#1f2d3a;--ok:#2f7d4f;--bad:#b3402e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141b21;--sf:#1e2830;--tx:#e6ebee;--mu:#97a4ae;--ln:#33414c;--ac2:#0e1418;--ok:#5cc58a;--bad:#ef8a78;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141b21;--sf:#1e2830;--tx:#e6ebee;--mu:#97a4ae;--ln:#33414c;--ac2:#0e1418;--ok:#5cc58a;--bad:#ef8a78;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 Barlow,system-ui,sans-serif}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 6px}
+header{background:var(--ac2);color:#fff;padding:10px 16px;border-bottom:4px solid var(--ac)}
+header h1{font-size:24px;margin:0}header small{color:#b9c4cc}
+#nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--ac2);border-top:3px solid var(--ac);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+#nav button{flex:1;background:none;border:0;color:#b9c4cc;min-height:54px;font:600 14px Barlow,sans-serif;cursor:pointer}
+#nav button.on{color:#fff;background:rgba(242,183,5,.18)}
+main{max-width:900px;margin:0 auto;padding:12px 12px 90px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+label{display:block;font-size:13px;color:var(--mu);font-weight:500;margin-bottom:8px}
+input,select,textarea{width:100%;min-height:44px;padding:8px;border:1px solid var(--ln);border-radius:4px;background:var(--bg);color:var(--tx);font:inherit;font-size:16px;margin-top:2px}
+button.b{background:var(--ac);color:#1d2730;border:0;border-radius:4px;min-height:48px;width:100%;font:700 17px Barlow,sans-serif;cursor:pointer}
+button.s{background:none;border:1px solid var(--ln);color:var(--tx);border-radius:4px;min-height:36px;padding:2px 10px;cursor:pointer;font:inherit;font-size:14px}
+button.m{display:block;width:100%;text-align:left;background:var(--sf);border:1px solid var(--ln);color:var(--tx);border-radius:6px;min-height:52px;padding:8px 12px;margin-bottom:8px;font:600 17px Barlow,sans-serif;cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.it{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}
+.it:last-child{border:0}.il{min-width:0;overflow-wrap:anywhere}
+.ir{text-align:right;white-space:nowrap;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--ok)}.bar i.w{background:var(--ac)}.bar i.x{background:var(--bad)}
+.kpi{font:700 26px "Barlow Condensed",sans-serif}
+.mu{color:var(--mu)}.ok{color:var(--ok)}.bad{color:var(--bad)}.vacio{padding:16px;color:var(--mu);text-align:center}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--ac2);color:#fff;padding:10px 16px;border-radius:6px;z-index:9;display:none}
+@media (min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}}
+@media print{#nav,button{display:none!important}body{background:#fff;color:#000}}
+</style>
+</head>
+<body>
+<header><h1>ESTRUCTURAS NEILAN, S.L.</h1><small id="st">DEMO · datos de ejemplo · se guardan solo en este dispositivo</small></header>
+<main id="main"></main>
+<nav id="nav"></nav>
+<div id="toast"></div>
+<script>
+var K='neilan_demo_v1',COLS=['obras','pers','veh','eq','imp','alb','cert'],D={},db=null,TAB='panel',F={obra:'',tipo:'',mes:'',est:''};
+var TIPOS=['Material','Herramienta/Equipo','Personal','Vehículo','Subcontrata','Otros'],GASTO=['Material','Subcontrata','Herramienta/Equipo','Otros'];
+var NAV=[['panel','Panel'],['imputar','Imputar'],['alb','Albaranes'],['cert','Certific.'],['mas','Más']];
+var MAS=[['registro','Registro de gastos'],['obras','Obras'],['personal','Personal'],['vehiculos','Vehículos'],['equipos','Equipos y herramientas'],['copia','Copia de seguridad']];
+COLS.forEach(function(c){D[c]=[]});
+try{var s0=JSON.parse(localStorage.getItem(K)||'{}');COLS.forEach(function(c){if(Array.isArray(s0[c]))D[c]=s0[c]})}catch(e){}
+var $=function(i){return document.getElementById(i)};
+var uid=function(){return Math.random().toString(36).slice(2,9)};
+var eur=function(v){return (v||0).toLocaleString('es-ES',{style:'currency',currency:'EUR'})};
+var num=function(v){return parseFloat(String(v).replace(',','.'))||0};
+var hoy=function(){return new Date().toISOString().slice(0,10)};
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var byId=function(a,id){return D[a].find(function(x){return x.id===id})};
+var obraN=function(id){var o=byId('obras',id);return o?o.nombre:'Gastos generales'};
+var sum=function(l,f){return l.reduce(function(a,x){return a+(f?f(x):x)},0)};
+var cPers=function(p){return num(p.bruto)*(1+num(p.ss)/100)+num(p.otros)},hPers=function(p){return cPers(p)/(num(p.horas)||160)},dVeh=function(v){return num(v.fijo)/22+num(v.varDia)};
+var conIva=function(x){return num(x.base)*(1+num(x.iva)/100)};
+function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none'},2200)}
+function setST(t){$('st').textContent=t}
+function cache(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}}
+function fail(e){toast('No se pudo guardar: '+((e&&e.message)||'sin permiso'))}
+function soft(){if(TAB==='imputar')return;var a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&$('main').contains(a))return;R[TAB]()}
+function put(k,o){var i=D[k].findIndex(function(x){return x.id===o.id});if(i<0)D[k].push(o);else D[k][i]=o;cache();if(db)db.collection(k).doc(o.id).set(o).catch(fail);if(TAB!=='imputar')R[TAB]()}
+function del(k,id){D[k]=D[k].filter(function(x){return x.id!==id});cache();if(db)db.collection(k).doc(id).delete().catch(fail);R[TAB]()}
+function nav(){var inMas=MAS.some(function(m){return m[0]===TAB});$('nav').innerHTML=NAV.map(function(t){return '<button class="'+((t[0]===TAB||(t[0]==='mas'&&inMas))?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')}
+function go(t){TAB=t;nav();R[t]();window.scrollTo(0,0)}
+function opts(arr,sel,lab,blank){return (blank!=null?'<option value="">'+blank+'</option>':'')+arr.map(function(x){var v=x.id||x;return '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(lab?lab(x):x)+'</option>'}).join('')}
+var obraOpts=function(sel,blank){return opts(D.obras,sel,function(o){return o.nombre},blank)};
+function inp(id,lab,v,m){return '<label>'+lab+'<input id="'+id+'" value="'+esc(v||'')+'"'+(m||'')+'></label>'}
+function lst(items,vacio){return '<div class="card">'+(items.length?items.map(function(i){return '<div class="it"><div class="il"><b>'+i.t+'</b><div class="mu">'+i.s+'</div></div><div class="ir"><b>'+(i.a||'')+'</b>'+(i.b||'')+'</div></div>'}).join(''):'<div class="vacio">'+vacio+'</div>')+'</div>'}
+var btn=function(txt,fn){return '<button class="s" onclick="'+fn+'">'+txt+'</button>'};
+
+var R={};
+R.panel=function(){
+ var m=F.mes,imp=D.imp.filter(function(i){return !m||i.fecha.slice(0,7)===m}),cert=D.cert.filter(function(c){return !m||c.fecha.slice(0,7)===m});
+ var cob=sum(D.cert.filter(function(c){return c.estado!=='Cobrada'}),conIva),pag=sum(D.alb.filter(function(a){return a.estado!=='Pagada'}),conIva);
+ var cards=D.obras.concat([{id:'',nombre:'Gastos generales'}]).map(function(o){
+  var l=imp.filter(function(i){return i.obra===o.id}),c=sum(cert.filter(function(x){return x.obra===o.id}),function(x){return num(x.base)});
+  if(!o.id&&!l.length)return '';
+  var g=sum(l,function(i){return i.total}),p=num(o.presupuesto),pc=p?g/p*100:0,mg=c-g;
+  var s=function(t){return eur(sum(l.filter(function(i){return i.tipo===t}),function(i){return i.total}))};
+  return '<div class="card"><div class="it" style="border:0;padding:0"><div class="il"><h3>'+esc(o.nombre)+'</h3><div class="mu">'+esc(o.cliente||'')+' '+esc(o.estado||'')+'</div></div><div class="ir">'+(p?'<b>'+pc.toFixed(0)+'%</b>':'')+'</div></div>'
+  +(p?'<div class="bar"><i class="'+(pc>100?'x':pc>85?'w':'')+'" style="width:'+Math.min(pc,100)+'%"></i></div>':'')
+  +'<div class="grid"><div><div class="mu">Gasto</div><b>'+eur(g)+'</b></div><div><div class="mu">Presupuesto</div><b>'+(p?eur(p):'—')+'</b></div><div><div class="mu">Certificado</div><b>'+(c?eur(c):'—')+'</b></div><div><div class="mu">Margen</div><b class="'+(c?(mg>=0?'ok':'bad'):'')+'">'+(c?eur(mg)+' ('+(mg/c*100).toFixed(0)+'%)':'—')+'</b></div></div>'
+  +'<div class="mu" style="margin-top:6px">Mat. '+s('Material')+' · Equipos '+s('Herramienta/Equipo')+' · Personal '+s('Personal')+' · Vehículos '+s('Vehículo')+' · Sub./otros '+eur(sum(l.filter(function(i){return i.tipo==='Subcontrata'||i.tipo==='Otros'}),function(i){return i.total}))+'</div></div>'}).join('');
+ $('main').innerHTML='<div class="card"><label>Mes<input type="month" value="'+m+'" onchange="F.mes=this.value;R.panel()"></label><div class="grid"><div><div class="mu">Gasto imputado</div><div class="kpi">'+eur(sum(imp,function(i){return i.total}))+'</div></div><div><div class="mu">Certificado (sin IVA)</div><div class="kpi">'+eur(sum(cert,function(x){return num(x.base)}))+'</div></div><div><div class="mu">Pendiente de cobrar</div><div class="kpi">'+eur(cob)+'</div></div><div><div class="mu">Pendiente de pagar</div><div class="kpi">'+eur(pag)+'</div></div></div><div class="mu" style="margin-top:6px">Coste mensual de personal: '+eur(sum(D.pers,cPers))+' · Cuotas fijas de vehículos: '+eur(sum(D.veh,function(v){return num(v.fijo)}))+'</div></div>'+(cards||'<div class="card vacio">Crea la primera obra en Más → Obras.</div>')+'<div class="mu">El margen es lo certificado menos lo gastado. La barra se pone amarilla al 85 % del presupuesto y roja al pasarlo.</div>'};
+
+R.mas=function(){$('main').innerHTML=MAS.map(function(m){return '<button class="m" onclick="go(\''+m[0]+'\')">'+m[1]+'</button>'}).join('')};
+
+R.obras=function(){
+ $('main').innerHTML='<div class="card"><h2>Nueva obra</h2>'+inp('n','Nombre de la obra')+inp('c','Cliente')+inp('p','Presupuesto (€)','',' inputmode="decimal"')+'<label>Estado<select id="e"><option>En curso</option><option>Pendiente</option><option>Terminada</option></select></label><button class="b" onclick="addObra()">Añadir obra</button></div>'
+ +lst(D.obras.map(function(o){return{t:esc(o.nombre),s:esc(o.cliente||'')+' · '+eur(num(o.presupuesto)),b:'<select onchange="setEst(\''+o.id+'\',this.value)">'+opts(['En curso','Pendiente','Terminada'],o.estado)+'</select>'+btn('Borrar',"delObra('"+o.id+"')")}}),'Sin obras todavía.')};
+function addObra(){var n=$('n').value.trim();if(!n)return toast('Escribe el nombre');put('obras',{id:uid(),nombre:n,cliente:$('c').value,presupuesto:num($('p').value),estado:$('e').value})}
+function setEst(id,v){var o=byId('obras',id);o.estado=v;put('obras',o)}
+function delObra(id){if(D.imp.concat(D.alb,D.cert).some(function(i){return i.obra===id}))return toast('La obra tiene movimientos. Bórralos antes.');del('obras',id)}
+
+R.imputar=function(){
+ $('main').innerHTML='<div class="card"><h2>Imputar gasto</h2>'+inp('f','Fecha',hoy(),' type="date"')+'<label>Obra<select id="o">'+obraOpts('','Gastos generales')+'</select></label><label>Tipo<select id="t" onchange="tipoCh()">'+opts(TIPOS)+'</select></label><label id="rl" style="display:none"><span id="rt"></span><select id="r" onchange="refCh()"></select></label>'+inp('d','Concepto','',' placeholder="Ej.: perfil IPE 200, 6 m"')+'<div class="grid" style="grid-template-columns:1fr 1fr 1fr"><label id="ql">Cantidad<input id="q" inputmode="decimal" value="1" oninput="calc()"></label>'+inp('u','Unidad','ud')+'<label>Precio (€)<input id="pr" inputmode="decimal" oninput="calc()"></label></div>'+inp('pv','Proveedor o nota')+'<div class="mu">Total</div><div class="kpi" id="tt">0,00 €</div><button class="b" onclick="addImp()">Guardar</button></div>';tipoCh()};
+function tipoCh(){var t=$('t').value,c={'Herramienta/Equipo':['eq','Equipo o herramienta','Días de uso','día'],'Personal':['pers','Trabajador','Horas','h'],'Vehículo':['veh','Vehículo','Días de uso','día']}[t];
+ $('rl').style.display=c?'':'none';
+ if(c){$('rt').textContent=c[1];$('r').innerHTML=opts(D[c[0]],'',function(x){return x.nombre||x.matricula},'— elegir —');$('ql').firstChild.textContent=c[2];$('u').value=c[3];$('d').value=''}
+ else{$('ql').firstChild.textContent='Cantidad';$('u').value='ud'}
+ $('pr').value='';calc()}
+function refCh(){var t=$('t').value,id=$('r').value,x;
+ if(t==='Herramienta/Equipo'&&(x=byId('eq',id))){$('pr').value=x.tarifa;$('d').value=x.nombre}
+ if(t==='Personal'&&(x=byId('pers',id))){$('pr').value=hPers(x).toFixed(2);$('d').value=x.nombre+(x.puesto?' ('+x.puesto+')':'')}
+ if(t==='Vehículo'&&(x=byId('veh',id))){$('pr').value=dVeh(x).toFixed(2);$('d').value=x.matricula+' '+(x.desc||'')}
+ calc()}
+function calc(){$('tt').textContent=eur(num($('q').value)*num($('pr').value))}
+function addImp(){var q=num($('q').value),p=num($('pr').value),d=$('d').value.trim();if(!d||!q)return toast('Falta concepto o cantidad');
+ put('imp',{id:uid(),fecha:$('f').value,obra:$('o').value,tipo:$('t').value,concepto:d,cant:q,unidad:$('u').value,precio:p,total:q*p,prov:$('pv').value});
+ var o=$('o').value,t=$('t').value,f=$('f').value;R.imputar();$('o').value=o;$('t').value=t;$('f').value=f;tipoCh();toast('Guardado')}
+
+R.registro=function(){
+ var l=D.imp.filter(function(i){return(!F.obra||(F.obra==='_g'?!i.obra:i.obra===F.obra))&&(!F.tipo||i.tipo===F.tipo)&&(!F.mes||i.fecha.slice(0,7)===F.mes)}).sort(function(a,b){return b.fecha.localeCompare(a.fecha)});
+ $('main').innerHTML='<div class="card"><label>Obra<select onchange="F.obra=this.value;R.registro()"><option value="">Todas</option><option value="_g"'+(F.obra==='_g'?' selected':'')+'>Gastos generales</option>'+obraOpts(F.obra)+'</select></label><label>Tipo<select onchange="F.tipo=this.value;R.registro()">'+opts(TIPOS,F.tipo,null,'Todos')+'</select></label><label>Mes<input type="month" value="'+F.mes+'" onchange="F.mes=this.value;R.registro()"></label><div class="mu">Total filtrado</div><div class="kpi">'+eur(sum(l,function(i){return i.total}))+'</div></div>'
+ +lst(l.map(function(i){return{t:esc(i.concepto),s:esc(i.fecha)+' · '+esc(obraN(i.obra))+' · '+esc(i.tipo)+' · '+i.cant+' '+esc(i.unidad)+' × '+eur(i.precio),a:eur(i.total),b:btn('Borrar',"delImp('"+i.id+"')")}}),'No hay gastos con estos filtros.')};
+function delImp(id){if(confirm('¿Borrar esta imputación?'))del('imp',id)}
+
+R.alb=function(){
+ var l=D.alb.filter(function(a){return !F.est||a.estado===F.est}).sort(function(a,b){return b.fecha.localeCompare(a.fecha)});
+ $('main').innerHTML='<div class="card"><h2>Albarán o factura de proveedor</h2>'+inp('f','Fecha',hoy(),' type="date"')+'<label>Documento<select id="dt"><option>Albarán</option><option>Factura</option></select></label>'+inp('nu','Número')+inp('pv','Proveedor')+'<label>Obra<select id="o">'+obraOpts('','Gastos generales')+'</select></label><label>Tipo de gasto<select id="tg">'+opts(GASTO)+'</select></label>'+inp('b','Base imponible (€)','',' inputmode="decimal"')+inp('iv','IVA (%)','21',' inputmode="decimal"')+inp('vc','Vencimiento de pago','',' type="date"')+'<button class="b" onclick="addAlb()">Guardar documento</button></div>'
+ +'<div class="card"><label>Mostrar<select onchange="F.est=this.value;R.alb()">'+opts(['Pendiente','Pagada'],F.est,null,'Todos')+'</select></label><div class="mu">Pendiente de pagar</div><div class="kpi">'+eur(sum(D.alb.filter(function(a){return a.estado!=='Pagada'}),conIva))+'</div><div class="mu">«A gasto» lo suma a la obra (sin IVA). Los albaranes no suman al gasto hasta que lo pulses, para no contar dos veces.</div></div>'
+ +lst(l.map(function(a){return{t:esc(a.pv)+' · '+esc(a.dt)+' '+esc(a.nu),s:esc(a.fecha)+' · '+esc(obraN(a.obra))+(a.vc?' · vence '+esc(a.vc):'')+' · <span class="'+(a.estado==='Pagada'?'ok':'bad')+'">'+esc(a.estado)+'</span>',a:eur(conIva(a)),b:btn(a.estado==='Pagada'?'Marcar pendiente':'Marcar pagada',"togAlb('"+a.id+"')")+(a.imp?'<span class="mu">Ya en gasto</span>':btn('A gasto',"albGasto('"+a.id+"')"))+btn('Borrar',"delAlb('"+a.id+"')")}}),'No hay documentos.')};
+function addAlb(){var b=num($('b').value),p=$('pv').value.trim();if(!p||!b)return toast('Falta proveedor o base');put('alb',{id:uid(),fecha:$('f').value,dt:$('dt').value,nu:$('nu').value,pv:p,obra:$('o').value,tg:$('tg').value,base:b,iva:num($('iv').value),vc:$('vc').value,estado:'Pendiente'});toast('Guardado')}
+function togAlb(id){var a=byId('alb',id);a.estado=a.estado==='Pagada'?'Pendiente':'Pagada';put('alb',a)}
+function albGasto(id){var a=byId('alb',id),iid=uid();put('imp',{id:iid,fecha:a.fecha,obra:a.obra,tipo:a.tg,concepto:a.pv+' '+a.dt+' '+a.nu,cant:1,unidad:'ud',precio:num(a.base),total:num(a.base),prov:a.pv});a.imp=iid;put('alb',a);toast('Imputado a la obra')}
+function delAlb(id){if(confirm('¿Borrar este documento?'))del('alb',id)}
+
+R.cert=function(){
+ var l=D.cert.slice().sort(function(a,b){return b.fecha.localeCompare(a.fecha)});
+ $('main').innerHTML='<div class="card"><h2>Certificación o factura emitida</h2>'+inp('f','Fecha',hoy(),' type="date"')+'<label>Obra<select id="o">'+obraOpts('')+'</select></label>'+inp('nu','Número')+inp('d','Concepto')+inp('b','Base imponible (€)','',' inputmode="decimal"')+inp('iv','IVA (%)','21',' inputmode="decimal"')+'<button class="b" onclick="addCert()">Guardar certificación</button></div>'
+ +'<div class="card"><div class="mu">Pendiente de cobrar</div><div class="kpi">'+eur(sum(D.cert.filter(function(c){return c.estado!=='Cobrada'}),conIva))+'</div></div>'
+ +lst(l.map(function(c){return{t:esc(obraN(c.obra))+' · '+esc(c.nu),s:esc(c.fecha)+' · '+esc(c.d)+' · <span class="'+(c.estado==='Cobrada'?'ok':'bad')+'">'+esc(c.estado)+'</span>',a:eur(conIva(c)),b:btn(c.estado==='Cobrada'?'Marcar pendiente':'Marcar cobrada',"togCert('"+c.id+"')")+btn('Borrar',"delCert('"+c.id+"')")}}),'No hay certificaciones.')};
+function addCert(){var b=num($('b').value),o=$('o').value;if(!o||!b)return toast('Elige obra e importe');put('cert',{id:uid(),fecha:$('f').value,obra:o,nu:$('nu').value,d:$('d').value,base:b,iva:num($('iv').value),estado:'Emitida'});toast('Guardado')}
+function togCert(id){var c=byId('cert',id);c.estado=c.estado==='Cobrada'?'Emitida':'Cobrada';put('cert',c)}
+function delCert(id){if(confirm('¿Borrar esta certificación?'))del('cert',id)}
+
+var CF,CK;
+function cat(key,tab,title,fields,fn,help,foot){CF=fields;CK=key;
+ $('main').innerHTML='<div class="card"><h2>'+title+'</h2><p class="mu">'+help+'</p>'+fields.map(function(f){return inp('c_'+f[0],f[1],f[2],f[3]?' inputmode="decimal"':'')}).join('')+'<button class="b" onclick="addCat(\''+tab+'\')">Añadir</button></div>'+lst(D[key].map(function(x){var r=fn(x);r.b=btn('Borrar',"delCat('"+key+"','"+x.id+"','"+tab+"')");return r}),'Aún no hay nada.')+(foot?'<div class="card">'+foot+'</div>':'')}
+function addCat(tab){var x={id:uid()};CF.forEach(function(f){var v=$('c_'+f[0]).value;x[f[0]]=f[3]?num(v):v});if(!x[CF[0][0]])return toast('Rellena el primer campo');put(CK,x)}
+function delCat(k,id){if(confirm('¿Borrar?'))del(k,id)}
+R.personal=function(){var t=sum(D.pers,cPers);cat('pers','personal','Personal contratado',[['nombre','Nombre'],['puesto','Puesto'],['bruto','Salario bruto mensual (€)','',1],['ss','Seguridad Social empresa (%)','32',1],['otros','Otros costes al mes (€)','0',1],['horas','Horas productivas al mes','160',1]],function(x){return{t:esc(x.nombre)+' · '+esc(x.puesto),s:eur(hPers(x))+' por hora',a:eur(cPers(x))+'/mes'}},'Alta única de cada trabajador. Al imputar horas, el coste por hora se calcula solo. Revisa el % de Seguridad Social con la gestoría.','Plantilla al mes: <b>'+eur(t)+'</b> · al año: <b>'+eur(t*12)+'</b>')};
+R.vehiculos=function(){var t=sum(D.veh,function(v){return num(v.fijo)});cat('veh','vehiculos','Vehículos',[['matricula','Matrícula'],['desc','Descripción'],['fijo','Cuota fija mensual (€): seguro, impuesto, leasing, ITV','0',1],['varDia','Coste variable por día de uso (€)','0',1]],function(x){return{t:esc(x.matricula)+' '+esc(x.desc),s:eur(num(x.fijo))+'/mes fijo',a:eur(dVeh(x))+'/día'}},'El coste por día es la cuota fija entre 22 días laborables más el coste variable (combustible, desgaste).','Cuotas fijas al mes: <b>'+eur(t)+'</b> · al año: <b>'+eur(t*12)+'</b>')};
+R.equipos=function(){cat('eq','equipos','Equipos y herramientas',[['nombre','Equipo o herramienta'],['tarifa','Tarifa por día de uso (€)','0',1],['nota','Nota (propio, alquilado, nº serie)']],function(x){return{t:esc(x.nombre),s:esc(x.nota||''),a:eur(num(x.tarifa))+'/día'}},'Propios: lo que repercutes a la obra por día (amortización y mantenimiento). Alquilados: el precio diario.')};
+
+R.copia=function(){
+ var csv='Fecha;Obra;Tipo;Concepto;Cantidad;Unidad;Precio;Total;Proveedor\n'+D.imp.map(function(i){return [i.fecha,obraN(i.obra),i.tipo,i.concepto,i.cant,i.unidad,String(i.precio).replace('.',','),i.total.toFixed(2).replace('.',','),i.prov].map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}).join(';')}).join('\n');
+ $('main').innerHTML='<div class="card"><h2>Copia de seguridad</h2><p class="mu">Toca el cuadro, copia todo y guárdalo en un correo o en notas cada semana.</p><textarea rows="4" readonly onclick="this.select()">'+esc(JSON.stringify(D))+'</textarea></div><div class="card"><h2>Restaurar</h2><p class="mu">Añade y actualiza los datos de la copia, sin borrar lo que ya hay.</p><textarea id="rs" rows="3" placeholder="Pega aquí la copia"></textarea><button class="b" onclick="restore()">Restaurar</button></div><div class="card"><h2>Gastos para Excel</h2><p class="mu">Copia el texto y pégalo en Excel. Si cae todo en una columna: Datos → Texto en columnas, separador punto y coma.</p><textarea rows="4" readonly onclick="this.select()">'+esc(csv)+'</textarea></div><div class="card"><h2>Reiniciar demo</h2><p class="mu">Borra lo que hayas probado y vuelve a los datos de ejemplo.</p><button class="b" onclick="resetDemo()">Reiniciar demo</button></div>'};
+function restore(){try{var x=JSON.parse($('rs').value),n=0;if(typeof x!=='object'||!x)throw 0;COLS.forEach(function(k){(x[k]||[]).forEach(function(o){if(o&&o.id){put(k,o);n++}})});toast(n+' registros restaurados')}catch(e){toast('El texto no es una copia válida')}}
+
+function seed(){
+ var d=function(n){var x=new Date();x.setDate(x.getDate()-n);return x.toISOString().slice(0,10)},r2=function(v){return Math.round(v*100)/100},n=0;
+ D.obras=[{id:'o1',nombre:'Nave industrial Jundiz (ejemplo)',cliente:'Logística Ejemplo S.L.',presupuesto:185000,estado:'En curso'},{id:'o2',nombre:'Pasarela peatonal (ejemplo)',cliente:'Ayuntamiento de ejemplo',presupuesto:42000,estado:'En curso'},{id:'o3',nombre:'Cubierta almacén agrícola (ejemplo)',cliente:'Cooperativa Ejemplo',presupuesto:28000,estado:'Terminada'}];
+ D.pers=[{id:'p1',nombre:'Operario 1',puesto:'Oficial 1ª soldador',bruto:2300,ss:32,otros:60,horas:160},{id:'p2',nombre:'Operario 2',puesto:'Montador',bruto:2000,ss:32,otros:60,horas:160},{id:'p3',nombre:'Encargado',puesto:'Encargado de obra',bruto:2800,ss:32,otros:80,horas:160}];
+ D.veh=[{id:'v1',matricula:'0000-ABC',desc:'Furgoneta taller',fijo:380,varDia:28},{id:'v2',matricula:'1111-DEF',desc:'Camión grúa',fijo:1150,varDia:95}];
+ D.eq=[{id:'e1',nombre:'Plataforma elevadora de tijera',tarifa:85,nota:'Alquilada'},{id:'e2',nombre:'Equipo de soldadura MIG',tarifa:22,nota:'Propio'},{id:'e3',nombre:'Radial y herramienta de corte',tarifa:8,nota:'Propio'},{id:'e4',nombre:'Andamio multidireccional',tarifa:40,nota:'Propio'}];
+ D.imp=[];
+ var I=function(o,t,c,q,u,p,dd,pv){n++;D.imp.push({id:'i'+n,fecha:d(dd),obra:o,tipo:t,concepto:c,cant:q,unidad:u,precio:p,total:q*p,prov:pv||''});return 'i'+n};
+ var hp=function(i){return r2(hPers(byId('pers',i)))},dv=function(i){return r2(dVeh(byId('veh',i)))};
+ I('o1','Material','Pilares HEB 240 de 6 m',12,'ud',540,52,'Aceros Ejemplo S.A.');
+ I('o1','Material','Vigas IPE 330',20,'ud',480,50,'Aceros Ejemplo S.A.');
+ I('o1','Material','Placas de anclaje',24,'ud',38,48,'Aceros Ejemplo S.A.');
+ I('o1','Material','Tornillería y electrodos',1,'lote',1250,40,'Suministros Ejemplo');
+ I('o1','Material','Panel sándwich de cubierta',900,'m²',21,20,'Cubiertas Ejemplo');
+ I('o1','Personal','Operario 1 (Oficial 1ª soldador)',160,'h',hp('p1'),30);
+ I('o1','Personal','Operario 2 (Montador)',150,'h',hp('p2'),30);
+ I('o1','Personal','Encargado',40,'h',hp('p3'),30);
+ I('o1','Vehículo','0000-ABC Furgoneta taller',20,'día',dv('v1'),25);
+ I('o1','Herramienta/Equipo','Plataforma elevadora de tijera',12,'día',85,18);
+ I('o1','Herramienta/Equipo','Equipo de soldadura MIG',25,'día',22,18);
+ var sub1=I('o1','Subcontrata','Pintura intumescente',1,'lote',6200,8,'Pinturas Ejemplo');
+ I('o2','Material','Tubo y perfiles de pasarela',1,'lote',14500,45,'Aceros Ejemplo S.A.');
+ I('o2','Material','Barandilla de acero',1,'lote',4200,35,'Metales Ejemplo');
+ I('o2','Personal','Operario 1 (Oficial 1ª soldador)',120,'h',hp('p1'),28);
+ I('o2','Personal','Operario 2 (Montador)',120,'h',hp('p2'),28);
+ I('o2','Vehículo','1111-DEF Camión grúa',6,'día',dv('v2'),12);
+ I('o2','Herramienta/Equipo','Plataforma elevadora de tijera',5,'día',85,12);
+ var sub2=I('o2','Subcontrata','Galvanizado en caliente',1,'lote',5800,22,'Galvanizados Ejemplo');
+ I('o3','Material','Correas y chapa de cubierta',1,'lote',11200,90,'Aceros Ejemplo S.A.');
+ I('o3','Personal','Operario 2 (Montador)',90,'h',hp('p2'),80);
+ I('o3','Personal','Operario 1 (Oficial 1ª soldador)',60,'h',hp('p1'),80);
+ I('o3','Vehículo','0000-ABC Furgoneta taller',4,'día',dv('v1'),78);
+ I('o3','Subcontrata','Montaje de línea de vida',1,'lote',3400,70,'Seguridad Ejemplo');
+ I('','Otros','Reparación furgoneta 0000-ABC',1,'ud',420,15,'Taller Ejemplo');
+ D.alb=[{id:'a1',fecha:d(40),dt:'Factura',nu:'F-2026/118',pv:'Aceros Ejemplo S.A.',obra:'o1',tg:'Material',base:16080,iva:21,vc:d(-15),estado:'Pendiente'},{id:'a2',fecha:d(3),dt:'Albarán',nu:'A-5531',pv:'Aceros Ejemplo S.A.',obra:'o1',tg:'Material',base:9600,iva:21,vc:d(-30),estado:'Pendiente'},{id:'a3',fecha:d(8),dt:'Factura',nu:'2026-044',pv:'Pinturas Ejemplo',obra:'o1',tg:'Subcontrata',base:6200,iva:21,vc:d(-5),estado:'Pagada',imp:sub1},{id:'a4',fecha:d(22),dt:'Factura',nu:'77/26',pv:'Galvanizados Ejemplo',obra:'o2',tg:'Subcontrata',base:5800,iva:21,vc:d(0),estado:'Pagada',imp:sub2}];
+ D.cert=[{id:'c1',fecha:d(10),obra:'o1',nu:'CERT-1',d:'Montaje de estructura principal',base:62000,iva:21,estado:'Emitida'},{id:'c2',fecha:d(30),obra:'o2',nu:'CERT-1',d:'Fabricación y galvanizado',base:20000,iva:21,estado:'Cobrada'},{id:'c3',fecha:d(5),obra:'o2',nu:'CERT-2',d:'Montaje en obra',base:14000,iva:21,estado:'Emitida'},{id:'c4',fecha:d(60),obra:'o3',nu:'CERT-FINAL',d:'Cubierta completa',base:26500,iva:21,estado:'Cobrada'}];
+ try{localStorage.setItem(K+'_s','1')}catch(e){}
+ cache();
+}
+function resetDemo(){if(confirm('¿Volver a los datos de ejemplo? Se borra lo que hayas probado.')){seed();toast('Demo reiniciada');R.copia()}}
+var fl=null;try{fl=localStorage.getItem(K+'_s')}catch(e){}
+if(!D.obras.length&&!fl)seed();
+nav();R.panel();
+</script>
+</body>
+</html>
